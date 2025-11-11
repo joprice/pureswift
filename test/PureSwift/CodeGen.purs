@@ -3,6 +3,7 @@ module Test.PureSwift.CodeGen where
 import Prelude
 
 import PureScript.Backend.Optimizer.CoreFn
+import PureScript.Backend.Optimizer.CoreFn as CoreFn
 -- import CoreFn.Ann (Ann(..), SourcePos(..), SourceSpan(..), ssAnn)
 -- import CoreFn.Expr (Bind(..), Expr(Abs, Accessor, App, Var))
 -- import CoreFn.Expr (Expr(Literal)) as CoreFn
@@ -24,50 +25,62 @@ import PureSwift.PrettyPrinter (prettyPrint)
 import Test.Spec (Spec, describe, it)
 import Test.Spec.Assertions (shouldEqual)
 
-emptyAnn :: Ann
-emptyAnn = ssAnn $ SourceSpan
-  { spanName: ""
-  , spanStart: SourcePos { sourcePosLine: 0, sourcePosColumn: 0 }
-  , spanEnd: SourcePos { sourcePosLine: 0, sourcePosColumn: 0 }
+ssAnn :: SourceSpan -> Ann
+ssAnn = Ann <<<
+  { span: _
+  -- , comments: []
+  -- , type: Nothing
+  , meta: Nothing
   }
+
+emptySpan :: SourceSpan
+emptySpan =
+  { path: ""
+  , start: { line: 0, column: 0 }
+  , end: { line: 0, column: 0 }
+  }
+
+emptyAnn :: Ann
+emptyAnn = ssAnn emptySpan
 
 spec :: Spec Unit
 spec = describe "CodeGen" do
   it "Exports" do
     let
-      moduleComments = []
+      comments = []
 
-      moduleName = ModuleName [ ProperName "Exports" ]
+      name = ModuleName "Exports"
 
-      modulePath = FilePath "src/Exports.purs"
+      path = "src/Exports.purs"
 
-      moduleImports =
-        [ ModuleImport
-            { ann: emptyAnn
-            , moduleName: ModuleName [ ProperName "Prim" ]
-            }
+      imports :: Array (Import Ann)
+      imports =
+        [ CoreFn.Import emptyAnn (ModuleName "Prim")
         ]
 
-      moduleExports = [ CoreFn.Ident "exported" ]
+      exports = [ CoreFn.Ident "exported" ]
 
       moduleForeign = []
 
-      exported = CoreFn.Literal emptyAnn $ CoreFn.StringLiteral "exported"
-      notExported = CoreFn.Literal emptyAnn $ CoreFn.StringLiteral "not exported"
+      exported = CoreFn.ExprLit emptyAnn $ CoreFn.LitString "exported"
+      notExported = CoreFn.ExprLit emptyAnn $ CoreFn.LitString "not exported"
 
-      moduleDecls =
-        [ NonRec emptyAnn (CoreFn.Ident "exported") exported
-        , NonRec emptyAnn (CoreFn.Ident "notExported") notExported
+      decls =
+        [ NonRec (Binding emptyAnn (CoreFn.Ident "exported") exported)
+        , NonRec (Binding emptyAnn (CoreFn.Ident "notExported") notExported)
         ]
 
-      mod = Module
-        { moduleComments
-        , moduleName
-        , modulePath
-        , moduleImports
-        , moduleExports
-        , moduleForeign
-        , moduleDecls
+      mod :: CoreFn.Module Ann
+      mod = CoreFn.Module
+        { comments
+        , span: emptySpan
+        , name
+        , path
+        , imports
+        , exports
+        , reExports: []
+        , foreign: moduleForeign
+        , decls
         }
 
       public =
@@ -108,37 +121,33 @@ spec = describe "CodeGen" do
   it "Hello World" do
     let
       declIdent = CoreFn.Ident "main"
-      declModuleName = Just $ ModuleName [ ProperName "Control.Monad.Eff.Console" ]
+      declModuleName = Just $ ModuleName "Control.Monad.Eff.Console"
       declQualifier = Qualified declModuleName (CoreFn.Ident "log")
-      declVar = Var emptyAnn declQualifier
-      declLiteral = CoreFn.Literal emptyAnn $ CoreFn.StringLiteral "Hello world!"
+      declVar = ExprVar emptyAnn declQualifier
+      declLiteral = CoreFn.ExprLit emptyAnn $ CoreFn.LitString "Hello world!"
 
-      declExpr = App emptyAnn declVar declLiteral
-      decl = NonRec emptyAnn declIdent declExpr
+      declExpr = ExprApp emptyAnn declVar declLiteral
+      decl = NonRec (Binding emptyAnn declIdent declExpr)
 
       moduleComments = []
 
-      moduleName = ModuleName $ [ ProperName "Main" ]
+      moduleName = ModuleName "Main"
 
-      modulePath = FilePath "src/Main.purs"
+      modulePath = "src/Main.purs"
 
       moduleImports =
-        [ ModuleImport
-            { ann: emptyAnn
-            , moduleName: ModuleName [ ProperName "Prim" ]
-            }
-        , ModuleImport
-            { ann: emptyAnn
-            , moduleName: ModuleName [ ProperName "Prelude" ]
-            }
-        , ModuleImport
-            { ann: emptyAnn
-            , moduleName: ModuleName [ ProperName "Control.Monad.Eff" ]
-            }
-        , ModuleImport
-            { ann: emptyAnn
-            , moduleName: ModuleName [ ProperName "Control.Monad.Eff.Console" ]
-            }
+        [ CoreFn.Import emptyAnn (ModuleName "Prim")
+        , CoreFn.Import
+            emptyAnn
+            ( ModuleName
+                "Prelude"
+            )
+        , CoreFn.Import
+            emptyAnn
+            (ModuleName "Control.Monad.Eff")
+        , CoreFn.Import
+            emptyAnn
+            (ModuleName "Control.Monad.Eff.Console")
         ]
 
       moduleExports = [ CoreFn.Ident "main" ]
@@ -147,14 +156,16 @@ spec = describe "CodeGen" do
 
       moduleDecls = [ decl ]
 
-      mod = Module
-        { moduleComments
-        , moduleName
-        , modulePath
-        , moduleImports
-        , moduleExports
-        , moduleForeign
-        , moduleDecls
+      mod = CoreFn.Module
+        { comments: moduleComments
+        , name: moduleName
+        , path: modulePath
+        , imports: moduleImports
+        , exports: moduleExports
+        , foreign: moduleForeign
+        , decls: moduleDecls
+        , span: emptySpan
+        , reExports: []
         }
 
       actualDecl = moduleToSwift mod
@@ -182,23 +193,20 @@ spec = describe "CodeGen" do
   describe "Literals" do
     it "Int, Float, String, Char, Boolean" do
       let
-        intLiteral = CoreFn.Literal emptyAnn $ CoreFn.NumericLiteral (Left 42)
-        floatLiteral = CoreFn.Literal emptyAnn $ CoreFn.NumericLiteral (Right 3.14)
-        stringLiteral = CoreFn.Literal emptyAnn $ CoreFn.StringLiteral "Hello world!"
-        charLiteral = CoreFn.Literal emptyAnn $ CoreFn.CharLiteral 'a'
-        booleanLiteral = CoreFn.Literal emptyAnn $ CoreFn.BooleanLiteral true
+        intLiteral = CoreFn.ExprLit emptyAnn $ CoreFn.LitInt (42)
+        floatLiteral = CoreFn.ExprLit emptyAnn $ CoreFn.LitNumber (3.14)
+        stringLiteral = CoreFn.ExprLit emptyAnn $ CoreFn.LitString "Hello world!"
+        charLiteral = CoreFn.ExprLit emptyAnn $ CoreFn.LitChar 'a'
+        booleanLiteral = CoreFn.ExprLit emptyAnn $ CoreFn.LitBoolean true
 
         moduleComments = []
 
-        moduleName = ModuleName [ ProperName "Literals" ]
+        moduleName = ModuleName "Literals"
 
-        modulePath = FilePath "src/Literals.purs"
+        modulePath = "src/Literals.purs"
 
         moduleImports =
-          [ ModuleImport
-              { ann: emptyAnn
-              , moduleName: ModuleName [ ProperName "Prim" ]
-              }
+          [ CoreFn.Import emptyAnn (ModuleName "Prim")
           ]
 
         moduleExports = []
@@ -206,21 +214,23 @@ spec = describe "CodeGen" do
         moduleForeign = []
 
         moduleDecls =
-          [ NonRec emptyAnn (CoreFn.Ident "int") intLiteral
-          , NonRec emptyAnn (CoreFn.Ident "float") floatLiteral
-          , NonRec emptyAnn (CoreFn.Ident "string") stringLiteral
-          , NonRec emptyAnn (CoreFn.Ident "char") charLiteral
-          , NonRec emptyAnn (CoreFn.Ident "boolean") booleanLiteral
+          [ NonRec (Binding emptyAnn (CoreFn.Ident "int") intLiteral)
+          , NonRec (Binding emptyAnn (CoreFn.Ident "float") floatLiteral)
+          , NonRec (Binding emptyAnn (CoreFn.Ident "string") stringLiteral)
+          , NonRec (Binding emptyAnn (CoreFn.Ident "char") charLiteral)
+          , NonRec (Binding emptyAnn (CoreFn.Ident "boolean") booleanLiteral)
           ]
 
-        mod = Module
-          { moduleComments
-          , moduleName
-          , modulePath
-          , moduleImports
-          , moduleExports
-          , moduleForeign
-          , moduleDecls
+        mod = CoreFn.Module
+          { comments: moduleComments
+          , name: moduleName
+          , path: modulePath
+          , imports: moduleImports
+          , exports: moduleExports
+          , foreign: moduleForeign
+          , decls: moduleDecls
+          , span: emptySpan
+          , reExports: []
           }
 
         actualDecl = moduleToSwift mod
@@ -263,29 +273,26 @@ spec = describe "CodeGen" do
 
     it "array" do
       let
-        empty = CoreFn.Literal emptyAnn $ CoreFn.ArrayLiteral []
+        empty = CoreFn.ExprLit emptyAnn $ CoreFn.LitArray []
 
-        singleItem = CoreFn.Literal emptyAnn $ CoreFn.ArrayLiteral
-          [ CoreFn.Literal emptyAnn $ CoreFn.NumericLiteral (Left 1)
+        singleItem = CoreFn.ExprLit emptyAnn $ CoreFn.LitArray
+          [ CoreFn.ExprLit emptyAnn $ CoreFn.LitInt (1)
           ]
 
-        multipleItems = CoreFn.Literal emptyAnn $ CoreFn.ArrayLiteral
-          [ CoreFn.Literal emptyAnn $ CoreFn.NumericLiteral (Left 1)
-          , CoreFn.Literal emptyAnn $ CoreFn.StringLiteral "Hello world!"
-          , CoreFn.Literal emptyAnn $ CoreFn.BooleanLiteral true
+        multipleItems = CoreFn.ExprLit emptyAnn $ CoreFn.LitArray
+          [ CoreFn.ExprLit emptyAnn $ CoreFn.LitInt (1)
+          , CoreFn.ExprLit emptyAnn $ CoreFn.LitString "Hello world!"
+          , CoreFn.ExprLit emptyAnn $ CoreFn.LitBoolean true
           ]
 
         moduleComments = []
 
-        moduleName = ModuleName [ ProperName "ArrayLiterals" ]
+        moduleName = ModuleName "ArrayLiterals"
 
-        modulePath = FilePath "src/ArrayLiterals.purs"
+        modulePath = "src/ArrayLiterals.purs"
 
         moduleImports =
-          [ ModuleImport
-              { ann: emptyAnn
-              , moduleName: ModuleName [ ProperName "Prim" ]
-              }
+          [ CoreFn.Import emptyAnn (ModuleName "Prim")
           ]
 
         moduleExports = []
@@ -293,19 +300,21 @@ spec = describe "CodeGen" do
         moduleForeign = []
 
         moduleDecls =
-          [ NonRec emptyAnn (CoreFn.Ident "empty") empty
-          , NonRec emptyAnn (CoreFn.Ident "singleItem") singleItem
-          , NonRec emptyAnn (CoreFn.Ident "multipleItems") multipleItems
+          [ NonRec (Binding emptyAnn (CoreFn.Ident "empty") empty)
+          , NonRec (Binding emptyAnn (CoreFn.Ident "singleItem") singleItem)
+          , NonRec (Binding emptyAnn (CoreFn.Ident "multipleItems") multipleItems)
           ]
 
-        mod = Module
-          { moduleComments
-          , moduleName
-          , modulePath
-          , moduleImports
-          , moduleExports
-          , moduleForeign
-          , moduleDecls
+        mod = CoreFn.Module
+          { comments: moduleComments
+          , name: moduleName
+          , path: modulePath
+          , imports: moduleImports
+          , exports: moduleExports
+          , foreign: moduleForeign
+          , decls: moduleDecls
+          , span: emptySpan
+          , reExports: []
           }
 
         actualDecl = moduleToSwift mod
@@ -356,29 +365,27 @@ spec = describe "CodeGen" do
 
     it "dict" do
       let
-        empty = CoreFn.Literal emptyAnn $ CoreFn.ObjectLiteral []
+        empty = CoreFn.ExprLit emptyAnn $ CoreFn.LitRecord []
 
-        singleItem = CoreFn.Literal emptyAnn $ CoreFn.ObjectLiteral
-          [ Tuple "a" (CoreFn.Literal emptyAnn $ CoreFn.NumericLiteral (Left 1))
+        singleItem = CoreFn.ExprLit emptyAnn $ CoreFn.LitRecord
+          [ Prop "a" (CoreFn.ExprLit emptyAnn $ CoreFn.LitInt (1))
           ]
 
-        multipleItems = CoreFn.Literal emptyAnn $ CoreFn.ObjectLiteral
-          [ Tuple "a" (CoreFn.Literal emptyAnn $ CoreFn.NumericLiteral (Left 1))
-          , Tuple "b" (CoreFn.Literal emptyAnn $ CoreFn.StringLiteral "Hello world!")
-          , Tuple "c" (CoreFn.Literal emptyAnn $ CoreFn.BooleanLiteral true)
+        multipleItems = CoreFn.ExprLit emptyAnn $ CoreFn.LitRecord
+          [ Prop "a" (CoreFn.ExprLit emptyAnn $ CoreFn.LitInt (1))
+          , Prop "b" (CoreFn.ExprLit emptyAnn $ CoreFn.LitString "Hello world!")
+          , Prop "c" (CoreFn.ExprLit emptyAnn $ CoreFn.LitBoolean true)
           ]
 
         moduleComments = []
 
-        moduleName = ModuleName [ ProperName "DictLiterals" ]
+        moduleName = ModuleName "DictLiterals"
 
-        modulePath = FilePath "src/DictLiterals.purs"
+        modulePath = "src/DictLiterals.purs"
 
         moduleImports =
-          [ ModuleImport
-              { ann: emptyAnn
-              , moduleName: ModuleName [ ProperName "Prim" ]
-              }
+          [ CoreFn.Import emptyAnn
+              (ModuleName "Prim")
           ]
 
         moduleExports = []
@@ -386,19 +393,21 @@ spec = describe "CodeGen" do
         moduleForeign = []
 
         moduleDecls =
-          [ NonRec emptyAnn (CoreFn.Ident "empty") empty
-          , NonRec emptyAnn (CoreFn.Ident "singleItem") singleItem
-          , NonRec emptyAnn (CoreFn.Ident "multipleItems") multipleItems
+          [ NonRec (Binding emptyAnn (CoreFn.Ident "empty") empty)
+          , NonRec (Binding emptyAnn (CoreFn.Ident "singleItem") singleItem)
+          , NonRec (Binding emptyAnn (CoreFn.Ident "multipleItems") multipleItems)
           ]
 
-        mod = Module
-          { moduleComments
-          , moduleName
-          , modulePath
-          , moduleImports
-          , moduleExports
-          , moduleForeign
-          , moduleDecls
+        mod = CoreFn.Module
+          { comments: moduleComments
+          , name: moduleName
+          , path: modulePath
+          , imports: moduleImports
+          , exports: moduleExports
+          , foreign: moduleForeign
+          , decls: moduleDecls
+          , span: emptySpan
+          , reExports: []
           }
 
         actualDecl = moduleToSwift mod
@@ -447,35 +456,32 @@ spec = describe "CodeGen" do
 
   it "Mutually recursive bindings" do
     let
-      fIdent = CoreFn.Ident "f"
-      fModuleName = Just $ ModuleName [ ProperName "MutRec" ]
+      fIdent = (CoreFn.Ident "f")
+      fModuleName = Just $ ModuleName "MutRec"
       fQualified = Qualified fModuleName (CoreFn.Ident "g")
-      fAppVar1 = Var emptyAnn fQualified
-      fAppVar2 = Var emptyAnn (Qualified Nothing (CoreFn.Ident "x"))
-      fApp = App emptyAnn fAppVar1 fAppVar2
-      fAbs = Abs emptyAnn (CoreFn.Ident "x") fApp
-      fBinding = Tuple (Tuple emptyAnn fIdent) fAbs
+      fAppVar1 = ExprVar emptyAnn fQualified
+      fAppVar2 = ExprVar emptyAnn (Qualified Nothing (CoreFn.Ident "x"))
+      fApp = ExprApp emptyAnn fAppVar1 fAppVar2
+      fAbs = ExprAbs emptyAnn (CoreFn.Ident "x") fApp
+      fBinding = CoreFn.Binding emptyAnn fIdent fAbs
 
       gIdent = CoreFn.Ident "g"
-      gModuleName = Just $ ModuleName [ ProperName "MutRec" ]
+      gModuleName = Just $ ModuleName "MutRec"
       gQualified = Qualified gModuleName (CoreFn.Ident "f")
-      gAppVar1 = Var emptyAnn gQualified
-      gAppVar2 = Var emptyAnn (Qualified Nothing (CoreFn.Ident "x"))
-      gApp = App emptyAnn gAppVar1 gAppVar2
-      gAbs = Abs emptyAnn (CoreFn.Ident "x") gApp
-      gBinding = Tuple (Tuple emptyAnn gIdent) gAbs
+      gAppVar1 = ExprVar emptyAnn gQualified
+      gAppVar2 = ExprVar emptyAnn (Qualified Nothing (CoreFn.Ident "x"))
+      gApp = ExprApp emptyAnn gAppVar1 gAppVar2
+      gAbs = ExprAbs emptyAnn (CoreFn.Ident "x") gApp
+      gBinding = CoreFn.Binding emptyAnn gIdent gAbs
 
       moduleComments = []
 
-      moduleName = ModuleName [ ProperName "MutRec" ]
+      moduleName = ModuleName "MutRec"
 
-      modulePath = FilePath "src/MutRec.purs"
+      modulePath = "src/MutRec.purs"
 
       moduleImports =
-        [ ModuleImport
-            { ann: emptyAnn
-            , moduleName: ModuleName [ ProperName "Prim" ]
-            }
+        [ CoreFn.Import emptyAnn (ModuleName "Prim")
         ]
 
       moduleExports = []
@@ -486,14 +492,16 @@ spec = describe "CodeGen" do
         [ Rec [ fBinding, gBinding ]
         ]
 
-      mod = Module
-        { moduleComments
-        , moduleName
-        , modulePath
-        , moduleImports
-        , moduleExports
-        , moduleForeign
-        , moduleDecls
+      mod = CoreFn.Module
+        { comments: moduleComments
+        , name: moduleName
+        , path: modulePath
+        , imports: moduleImports
+        , exports: moduleExports
+        , foreign: moduleForeign
+        , decls: moduleDecls
+        , span: emptySpan
+        , reExports: []
         }
 
       actualDecl = moduleToSwift mod
@@ -544,23 +552,20 @@ spec = describe "CodeGen" do
 
   it "higher-order functions" do
     let
-      abs1 = Abs emptyAnn (CoreFn.Ident "f") abs2
-      abs2 = Abs emptyAnn (CoreFn.Ident "x") app
-      app = App emptyAnn fVar xVar
-      fVar = Var emptyAnn $ Qualified Nothing $ CoreFn.Ident "f"
-      xVar = Var emptyAnn $ Qualified Nothing $ CoreFn.Ident "x"
+      abs1 = ExprAbs emptyAnn (CoreFn.Ident "f") abs2
+      abs2 = ExprAbs emptyAnn (CoreFn.Ident "x") app
+      app = ExprApp emptyAnn fVar xVar
+      fVar = ExprVar emptyAnn $ Qualified Nothing $ CoreFn.Ident "f"
+      xVar = ExprVar emptyAnn $ Qualified Nothing $ CoreFn.Ident "x"
 
       moduleComments = []
 
-      moduleName = ModuleName [ ProperName "HigherOrder" ]
+      moduleName = ModuleName "HigherOrder"
 
-      modulePath = FilePath "src/HigherOrder.purs"
+      modulePath = "src/HigherOrder.purs"
 
       moduleImports =
-        [ ModuleImport
-            { ann: emptyAnn
-            , moduleName: ModuleName [ ProperName "Prim" ]
-            }
+        [ CoreFn.Import emptyAnn (ModuleName "Prim")
         ]
 
       moduleExports = [ CoreFn.Ident "hof" ]
@@ -568,17 +573,19 @@ spec = describe "CodeGen" do
       moduleForeign = []
 
       moduleDecls =
-        [ NonRec emptyAnn (CoreFn.Ident "hof") abs1
+        [ NonRec (Binding emptyAnn (CoreFn.Ident "hof") abs1)
         ]
 
-      mod = Module
-        { moduleComments
-        , moduleName
-        , modulePath
-        , moduleImports
-        , moduleExports
-        , moduleForeign
-        , moduleDecls
+      mod = CoreFn.Module
+        { comments: moduleComments
+        , name: moduleName
+        , path: modulePath
+        , imports: moduleImports
+        , exports: moduleExports
+        , foreign: moduleForeign
+        , decls: moduleDecls
+        , span: emptySpan
+        , reExports: []
         }
 
       actualDecl = moduleToSwift mod
@@ -646,19 +653,18 @@ spec = describe "CodeGen" do
   describe "Reserved" do
     it "Keywords" do
       let
-        booleanLiteral = CoreFn.Literal emptyAnn $ CoreFn.BooleanLiteral true
+        booleanLiteral = CoreFn.ExprLit emptyAnn $ CoreFn.LitBoolean true
 
         moduleComments = []
 
-        moduleName = ModuleName [ ProperName "Keywords" ]
+        moduleName = ModuleName "Keywords"
 
-        modulePath = FilePath "src/Keywords.purs"
+        modulePath = "src/Keywords.purs"
 
         moduleImports =
-          [ ModuleImport
-              { ann: emptyAnn
-              , moduleName: ModuleName [ ProperName "Prim" ]
-              }
+          [ CoreFn.Import
+              emptyAnn
+              (ModuleName "Prim")
           ]
 
         moduleExports = []
@@ -666,17 +672,19 @@ spec = describe "CodeGen" do
         moduleForeign = []
 
         moduleDecls =
-          [ NonRec emptyAnn (CoreFn.Ident "class") booleanLiteral
+          [ NonRec (Binding emptyAnn (CoreFn.Ident "class") booleanLiteral)
           ]
 
-        mod = Module
-          { moduleComments
-          , moduleName
-          , modulePath
-          , moduleImports
-          , moduleExports
-          , moduleForeign
-          , moduleDecls
+        mod = CoreFn.Module
+          { comments: moduleComments
+          , name: moduleName
+          , path: modulePath
+          , imports: moduleImports
+          , exports: moduleExports
+          , foreign: moduleForeign
+          , decls: moduleDecls
+          , span: emptySpan
+          , reExports: []
           }
 
         actualDecl = moduleToSwift mod
@@ -707,19 +715,17 @@ spec = describe "CodeGen" do
 
     it "Characters" do
       let
-        booleanLiteral = CoreFn.Literal emptyAnn $ CoreFn.BooleanLiteral true
+        booleanLiteral = CoreFn.ExprLit emptyAnn $ CoreFn.LitBoolean true
 
         moduleComments = []
 
-        moduleName = ModuleName [ ProperName "Characters" ]
+        moduleName = ModuleName "Characters"
 
-        modulePath = FilePath "src/Characters.purs"
+        modulePath = "src/Characters.purs"
 
         moduleImports =
-          [ ModuleImport
-              { ann: emptyAnn
-              , moduleName: ModuleName [ ProperName "Prim" ]
-              }
+          [ CoreFn.Import emptyAnn
+              (ModuleName "Prim")
           ]
 
         moduleExports = []
@@ -727,17 +733,19 @@ spec = describe "CodeGen" do
         moduleForeign = []
 
         moduleDecls =
-          [ NonRec emptyAnn (CoreFn.Ident "foo'") booleanLiteral
+          [ NonRec (Binding emptyAnn (CoreFn.Ident "foo'") booleanLiteral)
           ]
 
-        mod = Module
-          { moduleComments
-          , moduleName
-          , modulePath
-          , moduleImports
-          , moduleExports
-          , moduleForeign
-          , moduleDecls
+        mod = CoreFn.Module
+          { comments: moduleComments
+          , name: moduleName
+          , path: modulePath
+          , imports: moduleImports
+          , exports: moduleExports
+          , foreign: moduleForeign
+          , decls: moduleDecls
+          , span: emptySpan
+          , reExports: []
           }
 
         actualDecl = moduleToSwift mod
@@ -772,19 +780,19 @@ spec = describe "CodeGen" do
         let
           moduleComments = []
 
-          moduleName = ModuleName [ ProperName "Data", ProperName "MyShow" ]
+          moduleName = ModuleName "Data.MyShow"
 
-          modulePath = FilePath "src/Data/MyShow.purs"
+          modulePath = "src/Data/MyShow.purs"
 
           moduleImports =
-            [ ModuleImport
-                { ann: ssAnn $ SourceSpan
-                    { spanName: unwrap modulePath
-                    , spanStart: SourcePos { sourcePosLine: 1, sourcePosColumn: 1 }
-                    , spanEnd: SourcePos { sourcePosLine: 4, sourcePosColumn: 18 }
+            [ CoreFn.Import
+                ( ssAnn $
+                    { path: modulePath
+                    , start: { line: 1, column: 1 }
+                    , end: { line: 4, column: 18 }
                     }
-                , moduleName: ModuleName [ ProperName "Prim" ]
-                }
+                )
+                (ModuleName "Prim")
             ]
 
           moduleExports =
@@ -796,97 +804,102 @@ spec = describe "CodeGen" do
 
           moduleDecls =
             [ NonRec
-                ( ssAnn $ SourceSpan
-                    { spanName: unwrap modulePath
-                    , spanStart: SourcePos { sourcePosLine: 3, sourcePosColumn: 1 }
-                    , spanEnd: SourcePos { sourcePosLine: 4, sourcePosColumn: 18 }
-                    }
-                )
-                (CoreFn.Ident "MyShow")
-                ( Abs
-                    ( Ann
-                        { sourceSpan:
-                            SourceSpan
-                              { spanName: unwrap modulePath
-                              , spanStart: SourcePos { sourcePosLine: 3, sourcePosColumn: 1 }
-                              , spanEnd: SourcePos { sourcePosLine: 4, sourcePosColumn: 18 }
-                              }
-                        , comments: []
-                        , type: Nothing
-                        , meta: Just IsTypeClassConstructor
+                ( Binding
+                    ( ssAnn $
+                        { path: modulePath
+                        , start: { line: 3, column: 1 }
+                        , end: { line: 4, column: 18 }
                         }
                     )
-                    (CoreFn.Ident "myShow")
-                    ( CoreFn.Literal
-                        ( ssAnn $ SourceSpan
-                            { spanName: unwrap modulePath
-                            , spanStart: SourcePos { sourcePosLine: 3, sourcePosColumn: 1 }
-                            , spanEnd: SourcePos { sourcePosLine: 4, sourcePosColumn: 18 }
+                    (CoreFn.Ident "MyShow")
+                    ( ExprAbs
+                        ( Ann
+                            { span:
+                                { path: modulePath
+                                , start: { line: 3, column: 1 }
+                                , end: { line: 4, column: 18 }
+                                }
+                            -- , comments: []
+                            -- , type: Nothing
+                            , meta: Just IsTypeClassConstructor
                             }
                         )
-                        ( CoreFn.ObjectLiteral
-                            [ ( Tuple
-                                  "myShow"
-                                  ( Var
-                                      ( ssAnn $ SourceSpan
-                                          { spanName: unwrap modulePath
-                                          , spanStart: SourcePos { sourcePosLine: 3, sourcePosColumn: 1 }
-                                          , spanEnd: SourcePos { sourcePosLine: 4, sourcePosColumn: 18 }
-                                          }
+                        (CoreFn.Ident "myShow")
+                        ( CoreFn.ExprLit
+                            ( ssAnn $
+                                { path: modulePath
+                                , start: { line: 3, column: 1 }
+                                , end: { line: 4, column: 18 }
+                                }
+                            )
+                            ( CoreFn.LitRecord
+                                [ ( Prop
+                                      "myShow"
+                                      ( ExprVar
+                                          ( ssAnn $
+                                              { path: modulePath
+                                              , start: { line: 3, column: 1 }
+                                              , end: { line: 4, column: 18 }
+                                              }
+                                          )
+                                          (Qualified Nothing (CoreFn.Ident "myShow"))
                                       )
-                                      (Qualified Nothing (CoreFn.Ident "myShow"))
                                   )
-                              )
-                            ]
+                                ]
+                            )
                         )
                     )
                 )
             , NonRec
-                ( ssAnn $ SourceSpan
-                    { spanName: unwrap modulePath
-                    , spanStart: SourcePos { sourcePosLine: 4, sourcePosColumn: 3 }
-                    , spanEnd: SourcePos { sourcePosLine: 4, sourcePosColumn: 18 }
-                    }
-                )
-                (CoreFn.Ident "myShow")
-                ( Abs
-                    ( ssAnn $ SourceSpan
-                        { spanName: unwrap modulePath
-                        , spanStart: SourcePos { sourcePosLine: 4, sourcePosColumn: 3 }
-                        , spanEnd: SourcePos { sourcePosLine: 4, sourcePosColumn: 18 }
+                ( Binding
+                    ( ssAnn $
+                        { path: modulePath
+                        , start: { line: 4, column: 3 }
+                        , end: { line: 4, column: 18 }
                         }
                     )
-                    (CoreFn.Ident "dict")
-                    ( Accessor
-                        ( ssAnn $ SourceSpan
-                            { spanName: unwrap modulePath
-                            , spanStart: SourcePos { sourcePosLine: 4, sourcePosColumn: 3 }
-                            , spanEnd: SourcePos { sourcePosLine: 4, sourcePosColumn: 18 }
+                    (CoreFn.Ident "myShow")
+                    ( ExprAbs
+                        ( ssAnn $
+                            { path: modulePath
+                            , start: { line: 4, column: 3 }
+                            , end: { line: 4, column: 18 }
                             }
                         )
-                        "myShow"
-                        ( Var
-                            ( ssAnn $ SourceSpan
-                                { spanName: unwrap modulePath
-                                , spanStart: SourcePos { sourcePosLine: 4, sourcePosColumn: 3 }
-                                , spanEnd: SourcePos { sourcePosLine: 4, sourcePosColumn: 18 }
+                        (CoreFn.Ident "dict")
+                        ( ExprAccessor
+                            ( ssAnn $
+                                { path: modulePath
+                                , start: { line: 4, column: 3 }
+                                , end: { line: 4, column: 18 }
                                 }
                             )
-                            (Qualified Nothing (CoreFn.Ident "dict"))
+                            ( ExprVar
+                                ( ssAnn $
+                                    { path: modulePath
+                                    , start: { line: 4, column: 3 }
+                                    , end: { line: 4, column: 18 }
+                                    }
+                                )
+                                (Qualified Nothing (CoreFn.Ident "dict"))
+                            )
+                            "myShow"
                         )
                     )
                 )
             ]
 
           mod =
-            Module
-              { moduleComments
-              , moduleName
-              , modulePath
-              , moduleImports
-              , moduleExports
-              , moduleForeign
-              , moduleDecls
+            CoreFn.Module
+              { comments: moduleComments
+              , name: moduleName
+              , path: modulePath
+              , imports: moduleImports
+              , exports: moduleExports
+              , foreign: moduleForeign
+              , decls: moduleDecls
+              , span: emptySpan
+              , reExports: []
               }
 
           typeClassMemberDeclArgs =

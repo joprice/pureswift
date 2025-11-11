@@ -7,7 +7,7 @@ import Data.List (List(..), (:))
 import Data.Map as Map
 import Data.Maybe (Maybe(..))
 import Data.Tuple (Tuple(..))
-import PureSwift.AST (AccessMod(..), Attribute(..), Decl(..), DeclMod(..), Exp(..), FunctionTypeArg(..), Ident(..), Lit(..), ProtocolMemberDecl(..), Statement(..), Type(..))
+import PureSwift.AST (AccessMod(..), Attribute(..), Decl(..), DeclMod(..), Exp(..), FunctionTypeArg(..), Ident(..), Lit(..), ProtocolMemberDecl(..), Statement(..), AstType(..))
 import PureSwift.PrettyPrinter (prettyPrint)
 import Test.Spec (Spec, describe, it)
 import Test.Spec.Assertions (shouldEqual)
@@ -101,7 +101,7 @@ spec = describe "PrettyPrinter" do
               decl :: Decl
               decl = Constant (AccessModifier Public : Nil) (Ident "foo") Nothing $ Literal $ ArrayLit
                 ( (Literal $ IntLit 1)
-                : Nil
+                    : Nil
                 )
 
               actual :: String
@@ -117,9 +117,9 @@ spec = describe "PrettyPrinter" do
               decl :: Decl
               decl = Constant (AccessModifier Public : Nil) (Ident "foo") Nothing $ Literal $ ArrayLit
                 ( (Literal $ IntLit 1)
-                : (Literal $ IntLit 2)
-                : (Literal $ IntLit 3)
-                : Nil
+                    : (Literal $ IntLit 2)
+                    : (Literal $ IntLit 3)
+                    : Nil
                 )
 
               actual :: String
@@ -209,13 +209,13 @@ spec = describe "PrettyPrinter" do
             args :: List FunctionTypeArg
             args =
               ( FunctionTypeArg Nothing (Just $ Ident "x") Nil AnyType
-              : Nil
+                  : Nil
               )
 
             statements :: List Statement
             statements =
               ( Return (Just $ Identifier $ Ident "x")
-              : Nil
+                  : Nil
               )
 
             decl :: Decl
@@ -237,31 +237,31 @@ spec = describe "PrettyPrinter" do
           let
             xArgs =
               ( FunctionTypeArg Nothing (Just $ Ident "x") Nil AnyType
-              : Nil
+                  : Nil
               )
 
             xReturnType =
               FunctionType
                 ( FunctionTypeArg (Just $ Ident "_") (Just $ Ident "y") Nil AnyType
-                : Nil
+                    : Nil
                 )
                 AnyType
 
             x =
               Closure xArgs xReturnType
                 ( Return (Just y)
-                : Nil
+                    : Nil
                 )
 
             yArgs =
               ( FunctionTypeArg Nothing (Just $ Ident "y") Nil AnyType
-              : Nil
+                  : Nil
               )
 
             y =
               Closure yArgs AnyType
                 ( Return (Just $ Identifier $ Ident "x")
-                : Nil
+                    : Nil
                 )
 
             decl :: Decl
@@ -285,53 +285,53 @@ spec = describe "PrettyPrinter" do
           let
             xArgs =
               ( FunctionTypeArg Nothing (Just $ Ident "x") Nil AnyType
-              : Nil
+                  : Nil
               )
 
             xReturnType =
               FunctionType
                 ( FunctionTypeArg (Just $ Ident "_") (Just $ Ident "y") Nil AnyType
-                : Nil
+                    : Nil
                 )
                 $ FunctionType
-                  ( FunctionTypeArg (Just $ Ident "_") (Just $ Ident "z") Nil AnyType
-                  : Nil
-                  )
-                  AnyType
+                    ( FunctionTypeArg (Just $ Ident "_") (Just $ Ident "z") Nil AnyType
+                        : Nil
+                    )
+                    AnyType
 
             x =
               Closure xArgs xReturnType
                 ( Return (Just y)
-                : Nil
+                    : Nil
                 )
 
             yArgs =
               ( FunctionTypeArg Nothing (Just $ Ident "y") Nil AnyType
-              : Nil
+                  : Nil
               )
 
             yReturnType =
               FunctionType
                 ( FunctionTypeArg (Just $ Ident "_") (Just $ Ident "z") Nil AnyType
-                : Nil
+                    : Nil
                 )
                 AnyType
 
             y =
               Closure yArgs yReturnType
                 ( Return (Just z)
-                : Nil
+                    : Nil
                 )
 
             zArgs =
               ( FunctionTypeArg Nothing (Just $ Ident "z") Nil AnyType
-              : Nil
+                  : Nil
               )
 
             z =
               Closure zArgs AnyType
                 ( Return (Just $ Literal $ IntLit 42)
-                : Nil
+                    : Nil
                 )
 
             decl :: Decl
@@ -357,14 +357,14 @@ spec = describe "PrettyPrinter" do
           let
             args =
               ( FunctionTypeArg Nothing (Just $ Ident "x") Nil AnyType
-              : FunctionTypeArg Nothing (Just $ Ident "y") Nil AnyType
-              : Nil
+                  : FunctionTypeArg Nothing (Just $ Ident "y") Nil AnyType
+                  : Nil
               )
 
             x =
               Closure args AnyType
                 ( Return (Just $ Identifier $ Ident "x")
-                : Nil
+                    : Nil
                 )
 
             decl :: Decl
@@ -384,19 +384,19 @@ spec = describe "PrettyPrinter" do
 
         it "attributes" do
           let
-            xType :: Type
+            xType :: AstType
             xType = FunctionType (FunctionTypeArg Nothing Nothing Nil AnyType : Nil) AnyType
 
             args :: List FunctionTypeArg
             args =
               ( FunctionTypeArg (Just $ Ident "_") (Just $ Ident "x") (Autoclosure : Escaping : Nil) xType
-              : Nil
+                  : Nil
               )
 
             statements :: List Statement
             statements =
               ( Return (Just $ Literal $ BooleanLit false)
-              : Nil
+                  : Nil
               )
 
             decl :: Decl
@@ -579,7 +579,7 @@ spec = describe "PrettyPrinter" do
           decl =
             Enum (AccessModifier Public : Nil) (Ident "Foo") Nil
               ( Enum (AccessModifier Public : Nil) (Ident "Bar") Nil Nil
-              : Nil
+                  : Nil
               )
 
           actual :: String
@@ -600,8 +600,8 @@ spec = describe "PrettyPrinter" do
           decl =
             Enum (AccessModifier Public : Nil) (Ident "Foo") Nil
               ( Enum (AccessModifier Public : Nil) (Ident "Bar") Nil Nil
-              : Constant (AccessModifier Public : Static : Nil) (Ident "baz") Nothing (Literal $ IntLit 42)
-              : Nil
+                  : Constant (AccessModifier Public : Static : Nil) (Ident "baz") Nothing (Literal $ IntLit 42)
+                  : Nil
               )
 
           actual :: String
@@ -636,9 +636,9 @@ spec = describe "PrettyPrinter" do
         let
           decl :: Decl
           decl =
-             Protocol (AccessModifier Public : Nil) (Ident "Foo") Nil
+            Protocol (AccessModifier Public : Nil) (Ident "Foo") Nil
               ( Method Nil (Ident "bar") Nil AnyType
-              : Nil
+                  : Nil
               )
 
           actual :: String
@@ -658,15 +658,15 @@ spec = describe "PrettyPrinter" do
           args :: List FunctionTypeArg
           args =
             ( FunctionTypeArg Nothing (Just $ Ident "_") Nil AnyType
-            : Nil
+                : Nil
             )
 
           decl :: Decl
           decl =
             Protocol (AccessModifier Public : Nil) (Ident "Foo") Nil
               ( Method Nil (Ident "bar") Nil AnyType
-              : Method Nil (Ident "baz") args AnyType
-              : Nil
+                  : Method Nil (Ident "baz") args AnyType
+                  : Nil
               )
 
           actual :: String
@@ -703,7 +703,7 @@ spec = describe "PrettyPrinter" do
           decl =
             Struct (AccessModifier Public : Nil) (Ident "Foo") Nil
               ( Struct (AccessModifier Public : Nil) (Ident "Bar") Nil Nil
-              : Nil
+                  : Nil
               )
 
           actual :: String
@@ -724,8 +724,8 @@ spec = describe "PrettyPrinter" do
           decl =
             Struct (AccessModifier Public : Nil) (Ident "Foo") Nil
               ( Struct (AccessModifier Public : Nil) (Ident "Bar") Nil Nil
-              : Constant (AccessModifier Public : Static : Nil) (Ident "baz") Nothing (Literal $ IntLit 42)
-              : Nil
+                  : Constant (AccessModifier Public : Static : Nil) (Ident "baz") Nothing (Literal $ IntLit 42)
+                  : Nil
               )
 
           actual :: String
@@ -762,7 +762,7 @@ spec = describe "PrettyPrinter" do
           decl =
             Extension (AccessModifier Public : Nil) (Ident "Foo") Nil
               ( Enum (AccessModifier Public : Nil) (Ident "Bar") Nil Nil
-              : Nil
+                  : Nil
               )
 
           actual :: String
@@ -783,8 +783,8 @@ spec = describe "PrettyPrinter" do
           decl =
             Extension (AccessModifier Public : Nil) (Ident "Foo") Nil
               ( Enum (AccessModifier Public : Nil) (Ident "Bar") Nil Nil
-              : Enum (AccessModifier Public : Nil) (Ident "Baz") Nil Nil
-              : Nil
+                  : Enum (AccessModifier Public : Nil) (Ident "Baz") Nil Nil
+                  : Nil
               )
 
           actual :: String
@@ -810,7 +810,7 @@ spec = describe "PrettyPrinter" do
     :: forall a
      . String
     -> (List DeclMod -> Ident -> List Ident -> List a -> Decl)
-    ->  Spec Unit
+    -> Spec Unit
   testTypeInheritance name ctor =
     describe "type inheritance" do
       describe name do
