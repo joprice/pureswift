@@ -2,14 +2,15 @@ module Test.PureSwift.CodeGen where
 
 import Prelude
 
-import CoreFn.Ann (Ann(..), SourcePos(..), SourceSpan(..), ssAnn)
-import CoreFn.Expr (Bind(..), Expr(Abs, Accessor, App, Var))
-import CoreFn.Expr (Expr(Literal)) as CoreFn
-import CoreFn.Ident (Ident(..)) as CoreFn
-import CoreFn.Literal (Literal(..)) as CoreFn
-import CoreFn.Meta (Meta(..))
-import CoreFn.Module (FilePath(..), Module(..), ModuleImport(..))
-import CoreFn.Names (ModuleName(..), ProperName(..), Qualified(..))
+import PureScript.Backend.Optimizer.CoreFn
+-- import CoreFn.Ann (Ann(..), SourcePos(..), SourceSpan(..), ssAnn)
+-- import CoreFn.Expr (Bind(..), Expr(Abs, Accessor, App, Var))
+-- import CoreFn.Expr (Expr(Literal)) as CoreFn
+-- import CoreFn.Ident (Ident(..)) as CoreFn
+-- import CoreFn.Literal (Literal(..)) as CoreFn
+-- import CoreFn.Meta (Meta(..))
+-- import CoreFn.Module (FilePath(..), Module(..), ModuleImport(..))
+-- import CoreFn.Names (ModuleName(..), ProperName(..), Qualified(..))
 import Data.Array (intercalate)
 import Data.Either (Either(..))
 import Data.List (List(..), (:))

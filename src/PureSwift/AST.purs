@@ -77,7 +77,7 @@ instance showLit :: Show Lit where
 
 data Exp
   = Literal Lit
-  | Closure (List FunctionTypeArg) Type (List Statement)
+  | Closure (List FunctionTypeArg) AstType (List Statement)
   | Identifier Ident
   | ExplicitMember Exp Ident
   | FunctionCall Exp (List Exp)
@@ -95,7 +95,7 @@ instance showExp :: Show Exp where
   show (Subscript e1 e2) = "(Subscript " <> (intercalate " " [ show e1, show e2 ]) <> ")"
 
 
-data FunctionTypeArg = FunctionTypeArg (Maybe Ident) (Maybe Ident) (List Attribute) Type
+data FunctionTypeArg = FunctionTypeArg (Maybe Ident) (Maybe Ident) (List Attribute) AstType
 
 derive instance eqFunctionTypeArg :: Eq FunctionTypeArg
 derive instance ordFunctionTypeArg :: Ord FunctionTypeArg
@@ -116,8 +116,8 @@ instance showAttribute :: Show Attribute where
   show Escaping = "Escaping"
 
 
-data Type
-  = FunctionType (List FunctionTypeArg) Type
+data AstType
+  = FunctionType (List FunctionTypeArg) AstType
   | AnyType
   | VoidType
   | IntType
@@ -126,10 +126,10 @@ data Type
   | StringType
   | BoolType
 
-derive instance eqType :: Eq Type
-derive instance ordType :: Ord Type
+derive instance eqType :: Eq AstType
+derive instance ordType :: Ord AstType
 
-instance showType :: Show Type where
+instance showType :: Show AstType where
   show (FunctionType as t) = intercalate " " [ "(FunctionType", show as, show t, ")" ]
   show AnyType = "AnyType"
   show VoidType = "VoidType"
@@ -155,7 +155,7 @@ instance showStatement :: Show Statement where
 
 
 data Decl
-  = Constant (List DeclMod) Ident (Maybe Type) Exp
+  = Constant (List DeclMod) Ident (Maybe AstType) Exp
   | Enum (List DeclMod) Ident (List Ident) (List Decl)
   | Extension (List DeclMod) Ident (List Ident) (List Decl)
   | Import Ident
@@ -177,7 +177,7 @@ instance showDecl :: Show Decl where
 
 
 data ProtocolMemberDecl
- = Method (List DeclMod) Ident (List FunctionTypeArg) Type
+ = Method (List DeclMod) Ident (List FunctionTypeArg) AstType
 
 derive instance eqProtocolMemberDecl :: Eq ProtocolMemberDecl
 derive instance ordProtocolMemberDecl :: Ord ProtocolMemberDecl

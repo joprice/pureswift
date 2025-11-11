@@ -3,7 +3,7 @@ module PSW where
 import Prelude
 
 import Control.Monad.Except (runExcept)
-import CoreFn.FromJSON (moduleFromJSON)
+import PureScript.Backend.Optimizer.CoreFn.Json (decodeModule)
 import Data.Array as Array
 import Data.Bifunctor (lmap)
 import Data.Either (Either(..))

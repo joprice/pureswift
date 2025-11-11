@@ -1,0 +1,25 @@
+package:
+  name: pureswift
+  dependencies:
+    - "console"
+    # - "corefn"
+    - "debug"
+    - "argonaut"
+    - "lists"
+    - "node-fs"
+    - "ordered-collections"
+    - "pathy"
+    - "prelude"
+    - "prettier-printer"
+    - "psci-support"
+    - "spec"
+    - "spec-discovery"
+    # - "trie"
+    - "unicode"
+  test:
+    main: Test.Main
+    dependencies: []
+workspace:
+  packageSet:
+    registry: 68.1.0
+  extraPackages: {}
