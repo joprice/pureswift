@@ -18,7 +18,7 @@ import Data.Map as Map
 import Data.Maybe (Maybe(..))
 import Data.Newtype (unwrap)
 import Data.Tuple (Tuple(..))
-import PureSwift.AST (AccessMod(..), Attribute(..), Decl(..), DeclMod(..), Exp(..), FunctionTypeArg(..), Ident(..), Lit(..), ProtocolMemberDecl(..), Statement(..), Type(..))
+import PureSwift.AST (AccessMod(..), Attribute(..), Decl(..), DeclMod(..), Exp(..), FunctionTypeArg(..), Ident(..), Lit(..), ProtocolMemberDecl(..), Statement(..), AstType(..))
 import PureSwift.CodeGen (moduleToSwift)
 import PureSwift.PrettyPrinter (prettyPrint)
 import Test.Spec (Spec, describe, it)
@@ -92,7 +92,7 @@ spec = describe "CodeGen" do
       expectedDecl =
         TopLevel
           ( Declaration extension
-          : Nil
+              : Nil
           )
 
       expectedString = intercalate "\n"
@@ -167,7 +167,7 @@ spec = describe "CodeGen" do
 
       expectedDecl = TopLevel
         ( Declaration extension
-        : Nil
+            : Nil
         )
 
       expectedString = intercalate "\n"
@@ -236,16 +236,16 @@ spec = describe "CodeGen" do
 
         extension = Extension (AccessModifier Public : Nil) (Ident "Literals") Nil
           ( intDecl
-          : floatDecl
-          : stringDecl
-          : charDecl
-          : booleanDecl
-          : Nil
+              : floatDecl
+              : stringDecl
+              : charDecl
+              : booleanDecl
+              : Nil
           )
 
         expectedDecl = TopLevel
           ( Declaration extension
-          : Nil
+              : Nil
           )
 
         expectedString = intercalate "\n"
@@ -317,26 +317,26 @@ spec = describe "CodeGen" do
 
         singleItemDecl = Constant declMods (Ident "singleItem") Nothing $ Literal $ ArrayLit
           ( Literal (IntLit 1)
-          : Nil
+              : Nil
           )
 
         multipleItemsDecl = Constant declMods (Ident "multipleItems") Nothing $ Literal $ ArrayLit
           ( Literal (IntLit 1)
-          : Literal (StringLit "Hello world!")
-          : Literal (BooleanLit true)
-          : Nil
+              : Literal (StringLit "Hello world!")
+              : Literal (BooleanLit true)
+              : Nil
           )
 
         extension = Extension (AccessModifier Public : Nil) (Ident "ArrayLiterals") Nil
           ( emptyDecl
-          : singleItemDecl
-          : multipleItemsDecl
-          : Nil
+              : singleItemDecl
+              : multipleItemsDecl
+              : Nil
           )
 
         expectedDecl = TopLevel
           ( Declaration extension
-          : Nil
+              : Nil
           )
 
         expectedString = intercalate "\n"
@@ -413,21 +413,21 @@ spec = describe "CodeGen" do
 
         multipleItemsDecl = Constant declMods (Ident "multipleItems") Nothing $ Literal $ DictLit
           $ Map.fromFoldable
-            [ Tuple (Literal $ StringLit "a") (Literal $ IntLit 1)
-            , Tuple (Literal $ StringLit "b") (Literal $ StringLit "Hello world!")
-            , Tuple (Literal $ StringLit "c") (Literal $ BooleanLit true)
-            ]
+              [ Tuple (Literal $ StringLit "a") (Literal $ IntLit 1)
+              , Tuple (Literal $ StringLit "b") (Literal $ StringLit "Hello world!")
+              , Tuple (Literal $ StringLit "c") (Literal $ BooleanLit true)
+              ]
 
         extension = Extension (AccessModifier Public : Nil) (Ident "DictLiterals") Nil
           ( emptyDecl
-          : singleItemDecl
-          : multipleItemsDecl
-          : Nil
+              : singleItemDecl
+              : multipleItemsDecl
+              : Nil
           )
 
         expectedDecl = TopLevel
           ( Declaration extension
-          : Nil
+              : Nil
           )
 
         expectedString = intercalate "\n"
@@ -519,13 +519,13 @@ spec = describe "CodeGen" do
 
       extension = Extension (AccessModifier Public : Nil) (Ident "MutRec") Nil
         ( fBindingDecl
-        : gBindingDecl
-        : Nil
+            : gBindingDecl
+            : Nil
         )
 
       expectedDecl = TopLevel
         ( Declaration extension
-        : Nil
+            : Nil
         )
 
       expectedString = intercalate "\n"
@@ -586,7 +586,7 @@ spec = describe "CodeGen" do
 
       fArgs =
         ( FunctionTypeArg (Just $ Ident "_") (Just $ Ident "f") (Escaping : Nil) fReturnType
-        : Nil
+            : Nil
         )
 
       fReturnType = FunctionType xArgs xReturnType
@@ -594,12 +594,12 @@ spec = describe "CodeGen" do
       f =
         Closure fArgs fReturnType
           ( Return (Just x)
-          : Nil
+              : Nil
           )
 
       xArgs =
         ( FunctionTypeArg (Just $ Ident "_") (Just $ Ident "x") Nil AnyType
-        : Nil
+            : Nil
         )
 
       xReturnType = AnyType
@@ -607,7 +607,7 @@ spec = describe "CodeGen" do
       x =
         Closure xArgs xReturnType
           ( Return (Just $ FunctionCall (Identifier $ Ident "f") (Identifier (Ident "x") : Nil))
-          : Nil
+              : Nil
           )
 
       fnType = FunctionType (FunctionTypeArg Nothing Nothing Nil AnyType : Nil) AnyType
@@ -622,12 +622,12 @@ spec = describe "CodeGen" do
 
       extension = Extension (AccessModifier Public : Nil) (Ident "HigherOrder") Nil
         ( decl
-        : Nil
+            : Nil
         )
 
       expectedDecl = TopLevel
         ( Declaration extension
-        : Nil
+            : Nil
         )
 
       expectedString = intercalate "\n"
@@ -688,12 +688,12 @@ spec = describe "CodeGen" do
 
         extension = Extension (AccessModifier Public : Nil) (Ident "Keywords") Nil
           ( booleanDecl
-          : Nil
+              : Nil
           )
 
         expectedDecl = TopLevel
           ( Declaration extension
-          : Nil
+              : Nil
           )
 
         expectedString = intercalate "\n"
@@ -749,12 +749,12 @@ spec = describe "CodeGen" do
 
         extension = Extension (AccessModifier Public : Nil) (Ident "Characters") Nil
           ( booleanDecl
-          : Nil
+              : Nil
           )
 
         expectedDecl = TopLevel
           ( Declaration extension
-          : Nil
+              : Nil
           )
 
         expectedString = intercalate "\n"
@@ -796,85 +796,85 @@ spec = describe "CodeGen" do
 
           moduleDecls =
             [ NonRec
-                (ssAnn $ SourceSpan
-                   { spanName: unwrap modulePath
-                   , spanStart: SourcePos { sourcePosLine: 3, sourcePosColumn: 1 }
-                   , spanEnd: SourcePos { sourcePosLine: 4, sourcePosColumn: 18 }
-                   }
+                ( ssAnn $ SourceSpan
+                    { spanName: unwrap modulePath
+                    , spanStart: SourcePos { sourcePosLine: 3, sourcePosColumn: 1 }
+                    , spanEnd: SourcePos { sourcePosLine: 4, sourcePosColumn: 18 }
+                    }
                 )
                 (CoreFn.Ident "MyShow")
-                (Abs
-                  (Ann
-                     { sourceSpan:
-                         SourceSpan
-                           { spanName: unwrap modulePath
-                           , spanStart: SourcePos { sourcePosLine: 3, sourcePosColumn: 1 }
-                           , spanEnd: SourcePos { sourcePosLine: 4, sourcePosColumn: 18 }
-                           }
-                     , comments: []
-                     , type: Nothing
-                     , meta: Just IsTypeClassConstructor
-                     }
-                  )
-                  (CoreFn.Ident "myShow")
-                  (CoreFn.Literal
-                    (ssAnn $ SourceSpan
-                       { spanName: unwrap modulePath
-                       , spanStart: SourcePos { sourcePosLine: 3, sourcePosColumn: 1 }
-                       , spanEnd: SourcePos { sourcePosLine: 4, sourcePosColumn: 18 }
-                       }
+                ( Abs
+                    ( Ann
+                        { sourceSpan:
+                            SourceSpan
+                              { spanName: unwrap modulePath
+                              , spanStart: SourcePos { sourcePosLine: 3, sourcePosColumn: 1 }
+                              , spanEnd: SourcePos { sourcePosLine: 4, sourcePosColumn: 18 }
+                              }
+                        , comments: []
+                        , type: Nothing
+                        , meta: Just IsTypeClassConstructor
+                        }
                     )
-                    (CoreFn.ObjectLiteral
-                      [ (Tuple
-                          "myShow"
-                          (Var
-                            (ssAnn $ SourceSpan
-                               { spanName: unwrap modulePath
-                               , spanStart: SourcePos { sourcePosLine: 3, sourcePosColumn: 1 }
-                               , spanEnd: SourcePos { sourcePosLine: 4, sourcePosColumn: 18 }
-                               }
-                            )
-                            (Qualified Nothing (CoreFn.Ident "myShow"))
-                          )
+                    (CoreFn.Ident "myShow")
+                    ( CoreFn.Literal
+                        ( ssAnn $ SourceSpan
+                            { spanName: unwrap modulePath
+                            , spanStart: SourcePos { sourcePosLine: 3, sourcePosColumn: 1 }
+                            , spanEnd: SourcePos { sourcePosLine: 4, sourcePosColumn: 18 }
+                            }
                         )
-                      ]
+                        ( CoreFn.ObjectLiteral
+                            [ ( Tuple
+                                  "myShow"
+                                  ( Var
+                                      ( ssAnn $ SourceSpan
+                                          { spanName: unwrap modulePath
+                                          , spanStart: SourcePos { sourcePosLine: 3, sourcePosColumn: 1 }
+                                          , spanEnd: SourcePos { sourcePosLine: 4, sourcePosColumn: 18 }
+                                          }
+                                      )
+                                      (Qualified Nothing (CoreFn.Ident "myShow"))
+                                  )
+                              )
+                            ]
+                        )
                     )
-                  )
                 )
             , NonRec
-                (ssAnn $ SourceSpan
-                  { spanName: unwrap modulePath
-                  , spanStart: SourcePos { sourcePosLine: 4, sourcePosColumn: 3 }
-                  , spanEnd: SourcePos { sourcePosLine: 4, sourcePosColumn: 18 }
-                  }
+                ( ssAnn $ SourceSpan
+                    { spanName: unwrap modulePath
+                    , spanStart: SourcePos { sourcePosLine: 4, sourcePosColumn: 3 }
+                    , spanEnd: SourcePos { sourcePosLine: 4, sourcePosColumn: 18 }
+                    }
                 )
                 (CoreFn.Ident "myShow")
-                (Abs
-                  (ssAnn $ SourceSpan
-                     { spanName: unwrap modulePath
-                     , spanStart: SourcePos { sourcePosLine: 4, sourcePosColumn: 3 }
-                     , spanEnd: SourcePos { sourcePosLine: 4, sourcePosColumn: 18 }
-                     }
-                  )
-                  (CoreFn.Ident "dict")
-                  (Accessor
-                    (ssAnn $ SourceSpan
-                       { spanName: unwrap modulePath
-                       , spanStart: SourcePos { sourcePosLine: 4, sourcePosColumn: 3 }
-                       , spanEnd: SourcePos { sourcePosLine: 4, sourcePosColumn: 18 }
-                       }
+                ( Abs
+                    ( ssAnn $ SourceSpan
+                        { spanName: unwrap modulePath
+                        , spanStart: SourcePos { sourcePosLine: 4, sourcePosColumn: 3 }
+                        , spanEnd: SourcePos { sourcePosLine: 4, sourcePosColumn: 18 }
+                        }
                     )
-                    "myShow"
-                    (Var
-                      (ssAnn $ SourceSpan
-                         { spanName: unwrap modulePath
-                         , spanStart: SourcePos { sourcePosLine: 4, sourcePosColumn: 3 }
-                         , spanEnd: SourcePos { sourcePosLine: 4, sourcePosColumn: 18 }
-                         }
-                      )
-                      (Qualified Nothing (CoreFn.Ident "dict"))
+                    (CoreFn.Ident "dict")
+                    ( Accessor
+                        ( ssAnn $ SourceSpan
+                            { spanName: unwrap modulePath
+                            , spanStart: SourcePos { sourcePosLine: 4, sourcePosColumn: 3 }
+                            , spanEnd: SourcePos { sourcePosLine: 4, sourcePosColumn: 18 }
+                            }
+                        )
+                        "myShow"
+                        ( Var
+                            ( ssAnn $ SourceSpan
+                                { spanName: unwrap modulePath
+                                , spanStart: SourcePos { sourcePosLine: 4, sourcePosColumn: 3 }
+                                , spanEnd: SourcePos { sourcePosLine: 4, sourcePosColumn: 18 }
+                                }
+                            )
+                            (Qualified Nothing (CoreFn.Ident "dict"))
+                        )
                     )
-                  )
                 )
             ]
 
@@ -891,21 +891,21 @@ spec = describe "CodeGen" do
 
           typeClassMemberDeclArgs =
             ( FunctionTypeArg (Just $ Ident "_") (Just $ Ident "v") Nil AnyType
-            : Nil
+                : Nil
             )
 
           typeClassMemberDecl = Method Nil (Ident "myShow") typeClassMemberDeclArgs AnyType
 
           typeClassProtocol = Protocol (AccessModifier Public : Nil) (Ident "Data_MyShow_MyShow") Nil
             ( typeClassMemberDecl
-            : Nil
+                : Nil
             )
 
           expectedDecl =
             TopLevel
               ( Declaration typeClassProtocol
-              -- , Declaration extensionFor
-              : Nil
+                  -- , Declaration extensionFor
+                  : Nil
               )
 
           actualDecl = moduleToSwift mod
@@ -941,9 +941,9 @@ spec = describe "CodeGen" do
         actualDecl `shouldEqual` Right expectedDecl
         actualString `shouldEqual` Right expectedString
 
-      -- it "with instances" do
-      -- (Right (Module { moduleComments: [], moduleName: ["Data","MyShow"], modulePath: (FilePath ".psc-package/pureswift/prelude/pureswift/src/Data/MyShow.purs"), moduleImports: [(ModuleImport { ann: (Ann { sourceSpan: (SourceSpan { spanName: ".psc-package/pureswift/prelude/pureswift/src/Data/MyShow.purs", spanStart: (SourcePos { sourcePosLine: 1, sourcePosColumn: 1}), spanEnd: (SourcePos { sourcePosLine: 9, sourcePosColumn: 46})}), comments: [], type: Nothing, meta: Nothing}), moduleName: ["Data","MyShow"]}),(ModuleImport { ann: (Ann { sourceSpan: (SourceSpan { spanName: ".psc-package/pureswift/prelude/pureswift/src/Data/MyShow.purs", spanStart: (SourcePos { sourcePosLine: 1, sourcePosColumn: 1}), spanEnd: (SourcePos { sourcePosLine: 9, sourcePosColumn: 46})}), comments: [], type: Nothing, meta: Nothing}), moduleName: ["Prim"]})], moduleExports: [(Ident "MyShow"),(Ident "myShow"),(Ident "myShowString")], moduleForeign: [(Ident "myShowStringImpl")], moduleDecls: [(NonRec (Ann { sourceSpan: (SourceSpan { spanName: ".psc-package/pureswift/prelude/pureswift/src/Data/MyShow.purs", spanStart: (SourcePos { sourcePosLine: 3, sourcePosColumn: 1}), spanEnd: (SourcePos { sourcePosLine: 4, sourcePosColumn: 24})}), comments: [], type: Nothing, meta: Nothing}) (Ident "MyShow") (Abs (Ann { sourceSpan: (SourceSpan { spanName: ".psc-package/pureswift/prelude/pureswift/src/Data/MyShow.purs", spanStart: (SourcePos { sourcePosLine: 3, sourcePosColumn: 1}), spanEnd: (SourcePos { sourcePosLine: 4, sourcePosColumn: 24})}), comments: [], type: Nothing, meta: (Just IsTypeClassConstructor)}) (Ident "myShow") (Literal (Ann { sourceSpan: (SourceSpan { spanName: ".psc-package/pureswift/prelude/pureswift/src/Data/MyShow.purs", spanStart: (SourcePos { sourcePosLine: 3, sourcePosColumn: 1}), spanEnd: (SourcePos { sourcePosLine: 4, sourcePosColumn: 24})}), comments: [], type: Nothing, meta: Nothing}) (ObjectLiteral[(Tuple "myShow" (Var (Ann { sourceSpan: (SourceSpan { spanName: ".psc-package/pureswift/prelude/pureswift/src/Data/MyShow.purs", spanStart: (SourcePos { sourcePosLine: 3, sourcePosColumn: 1}), spanEnd: (SourcePos { sourcePosLine: 4, sourcePosColumn: 24})}), comments: [], type: Nothing, meta: Nothing}) (Qualified Nothing(Ident "myShow"))))])))),(NonRec (Ann { sourceSpan: (SourceSpan { spanName: ".psc-package/pureswift/prelude/pureswift/src/Data/MyShow.purs", spanStart: (SourcePos { sourcePosLine: 6, sourcePosColumn: 1}), spanEnd: (SourcePos { sourcePosLine: 6, sourcePosColumn: 39})}), comments: [], type: Nothing, meta: Nothing}) (Ident "myShowString") (App (Ann { sourceSpan: (SourceSpan { spanName: ".psc-package/pureswift/prelude/pureswift/src/Data/MyShow.purs", spanStart: (SourcePos { sourcePosLine: 6, sourcePosColumn: 1}), spanEnd: (SourcePos { sourcePosLine: 6, sourcePosColumn: 39})}), comments: [], type: Nothing, meta: Nothing}) (Var (Ann { sourceSpan: (SourceSpan { spanName: ".psc-package/pureswift/prelude/pureswift/src/Data/MyShow.purs", spanStart: (SourcePos { sourcePosLine: 6, sourcePosColumn: 1}), spanEnd: (SourcePos { sourcePosLine: 6, sourcePosColumn: 39})}), comments: [], type: Nothing, meta: (Just IsTypeClassConstructor)}) (Qualified (Just ["Data","MyShow"])(Ident "MyShow"))) (Var (Ann { sourceSpan: (SourceSpan { spanName: ".psc-package/pureswift/prelude/pureswift/src/Data/MyShow.purs", spanStart: (SourcePos { sourcePosLine: 7, sourcePosColumn: 12}), spanEnd: (SourcePos { sourcePosLine: 7, sourcePosColumn: 28})}), comments: [], type: Nothing, meta: (Just IsForeign)}) (Qualified (Just ["Data","MyShow"])(Ident "myShowStringImpl"))))),(NonRec (Ann { sourceSpan: (SourceSpan { spanName: ".psc-package/pureswift/prelude/pureswift/src/Data/MyShow.purs", spanStart: (SourcePos { sourcePosLine: 4, sourcePosColumn: 3}), spanEnd: (SourcePos { sourcePosLine: 4, sourcePosColumn: 24})}), comments: [], type: Nothing, meta: Nothing}) (Ident "myShow") (Abs (Ann { sourceSpan: (SourceSpan { spanName: ".psc-package/pureswift/prelude/pureswift/src/Data/MyShow.purs", spanStart: (SourcePos { sourcePosLine: 4, sourcePosColumn: 3}), spanEnd: (SourcePos { sourcePosLine: 4, sourcePosColumn: 24})}), comments: [], type: Nothing, meta: Nothing}) (Ident "dict") (Accessor (Ann { sourceSpan: (SourceSpan { spanName: ".psc-package/pureswift/prelude/pureswift/src/Data/MyShow.purs", spanStart: (SourcePos { sourcePosLine: 4, sourcePosColumn: 3}), spanEnd: (SourcePos { sourcePosLine: 4, sourcePosColumn: 24})}), comments: [], type: Nothing, meta: Nothing}) "myShow" (Var (Ann { sourceSpan: (SourceSpan { spanName: ".psc-package/pureswift/prelude/pureswift/src/Data/MyShow.purs", spanStart: (SourcePos { sourcePosLine: 4, sourcePosColumn: 3}), spanEnd: (SourcePos { sourcePosLine: 4, sourcePosColumn: 24})}), comments: [], type: Nothing, meta: Nothing}) (Qualified Nothing(Ident "dict"))))))]}))
+-- it "with instances" do
+-- (Right (Module { moduleComments: [], moduleName: ["Data","MyShow"], modulePath: (FilePath ".psc-package/pureswift/prelude/pureswift/src/Data/MyShow.purs"), moduleImports: [(ModuleImport { ann: (Ann { sourceSpan: (SourceSpan { spanName: ".psc-package/pureswift/prelude/pureswift/src/Data/MyShow.purs", spanStart: (SourcePos { sourcePosLine: 1, sourcePosColumn: 1}), spanEnd: (SourcePos { sourcePosLine: 9, sourcePosColumn: 46})}), comments: [], type: Nothing, meta: Nothing}), moduleName: ["Data","MyShow"]}),(ModuleImport { ann: (Ann { sourceSpan: (SourceSpan { spanName: ".psc-package/pureswift/prelude/pureswift/src/Data/MyShow.purs", spanStart: (SourcePos { sourcePosLine: 1, sourcePosColumn: 1}), spanEnd: (SourcePos { sourcePosLine: 9, sourcePosColumn: 46})}), comments: [], type: Nothing, meta: Nothing}), moduleName: ["Prim"]})], moduleExports: [(Ident "MyShow"),(Ident "myShow"),(Ident "myShowString")], moduleForeign: [(Ident "myShowStringImpl")], moduleDecls: [(NonRec (Ann { sourceSpan: (SourceSpan { spanName: ".psc-package/pureswift/prelude/pureswift/src/Data/MyShow.purs", spanStart: (SourcePos { sourcePosLine: 3, sourcePosColumn: 1}), spanEnd: (SourcePos { sourcePosLine: 4, sourcePosColumn: 24})}), comments: [], type: Nothing, meta: Nothing}) (Ident "MyShow") (Abs (Ann { sourceSpan: (SourceSpan { spanName: ".psc-package/pureswift/prelude/pureswift/src/Data/MyShow.purs", spanStart: (SourcePos { sourcePosLine: 3, sourcePosColumn: 1}), spanEnd: (SourcePos { sourcePosLine: 4, sourcePosColumn: 24})}), comments: [], type: Nothing, meta: (Just IsTypeClassConstructor)}) (Ident "myShow") (Literal (Ann { sourceSpan: (SourceSpan { spanName: ".psc-package/pureswift/prelude/pureswift/src/Data/MyShow.purs", spanStart: (SourcePos { sourcePosLine: 3, sourcePosColumn: 1}), spanEnd: (SourcePos { sourcePosLine: 4, sourcePosColumn: 24})}), comments: [], type: Nothing, meta: Nothing}) (ObjectLiteral[(Tuple "myShow" (Var (Ann { sourceSpan: (SourceSpan { spanName: ".psc-package/pureswift/prelude/pureswift/src/Data/MyShow.purs", spanStart: (SourcePos { sourcePosLine: 3, sourcePosColumn: 1}), spanEnd: (SourcePos { sourcePosLine: 4, sourcePosColumn: 24})}), comments: [], type: Nothing, meta: Nothing}) (Qualified Nothing(Ident "myShow"))))])))),(NonRec (Ann { sourceSpan: (SourceSpan { spanName: ".psc-package/pureswift/prelude/pureswift/src/Data/MyShow.purs", spanStart: (SourcePos { sourcePosLine: 6, sourcePosColumn: 1}), spanEnd: (SourcePos { sourcePosLine: 6, sourcePosColumn: 39})}), comments: [], type: Nothing, meta: Nothing}) (Ident "myShowString") (App (Ann { sourceSpan: (SourceSpan { spanName: ".psc-package/pureswift/prelude/pureswift/src/Data/MyShow.purs", spanStart: (SourcePos { sourcePosLine: 6, sourcePosColumn: 1}), spanEnd: (SourcePos { sourcePosLine: 6, sourcePosColumn: 39})}), comments: [], type: Nothing, meta: Nothing}) (Var (Ann { sourceSpan: (SourceSpan { spanName: ".psc-package/pureswift/prelude/pureswift/src/Data/MyShow.purs", spanStart: (SourcePos { sourcePosLine: 6, sourcePosColumn: 1}), spanEnd: (SourcePos { sourcePosLine: 6, sourcePosColumn: 39})}), comments: [], type: Nothing, meta: (Just IsTypeClassConstructor)}) (Qualified (Just ["Data","MyShow"])(Ident "MyShow"))) (Var (Ann { sourceSpan: (SourceSpan { spanName: ".psc-package/pureswift/prelude/pureswift/src/Data/MyShow.purs", spanStart: (SourcePos { sourcePosLine: 7, sourcePosColumn: 12}), spanEnd: (SourcePos { sourcePosLine: 7, sourcePosColumn: 28})}), comments: [], type: Nothing, meta: (Just IsForeign)}) (Qualified (Just ["Data","MyShow"])(Ident "myShowStringImpl"))))),(NonRec (Ann { sourceSpan: (SourceSpan { spanName: ".psc-package/pureswift/prelude/pureswift/src/Data/MyShow.purs", spanStart: (SourcePos { sourcePosLine: 4, sourcePosColumn: 3}), spanEnd: (SourcePos { sourcePosLine: 4, sourcePosColumn: 24})}), comments: [], type: Nothing, meta: Nothing}) (Ident "myShow") (Abs (Ann { sourceSpan: (SourceSpan { spanName: ".psc-package/pureswift/prelude/pureswift/src/Data/MyShow.purs", spanStart: (SourcePos { sourcePosLine: 4, sourcePosColumn: 3}), spanEnd: (SourcePos { sourcePosLine: 4, sourcePosColumn: 24})}), comments: [], type: Nothing, meta: Nothing}) (Ident "dict") (Accessor (Ann { sourceSpan: (SourceSpan { spanName: ".psc-package/pureswift/prelude/pureswift/src/Data/MyShow.purs", spanStart: (SourcePos { sourcePosLine: 4, sourcePosColumn: 3}), spanEnd: (SourcePos { sourcePosLine: 4, sourcePosColumn: 24})}), comments: [], type: Nothing, meta: Nothing}) "myShow" (Var (Ann { sourceSpan: (SourceSpan { spanName: ".psc-package/pureswift/prelude/pureswift/src/Data/MyShow.purs", spanStart: (SourcePos { sourcePosLine: 4, sourcePosColumn: 3}), spanEnd: (SourcePos { sourcePosLine: 4, sourcePosColumn: 24})}), comments: [], type: Nothing, meta: Nothing}) (Qualified Nothing(Ident "dict"))))))]}))
 
-      -- it "with inheritance" do
+-- it "with inheritance" do
 
-    -- describe "instances"
+-- describe "instances"

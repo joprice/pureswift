@@ -2,37 +2,42 @@ module PSW where
 
 import Prelude
 
+import Control.Monad.Error.Class (class MonadThrow, liftEither, throwError)
 import Control.Monad.Except (runExcept)
-import PureScript.Backend.Optimizer.CoreFn.Json (decodeModule)
+import Data.Argonaut as Json
 import Data.Array as Array
 import Data.Bifunctor (lmap)
-import Data.Either (Either(..))
+import Data.Either (Either(..), either)
 import Data.Foldable (foldr, for_)
 import Data.List (List(..), (:))
 import Data.List.NonEmpty as NonEmptyList
 import Data.Maybe (Maybe(..), maybe)
 import Data.Monoid (guard)
 import Data.Newtype (unwrap)
+import Data.String (Pattern(..), split)
 import Data.String.CodeUnits as CodeUnits
 import Data.String.NonEmpty (NonEmptyString, nes)
 import Data.String.NonEmpty as NonEmptyString
-import Data.Symbol (SProxy(..))
 import Data.Traversable (traverse)
 import Data.Trie (Trie(..), fromPaths)
 import Data.Trie as Trie
 import Effect (Effect)
-import Effect.Aff (Aff, Fiber, launchAff)
+import Effect.Aff (Aff, Error, Fiber, error, launchAff)
 import Effect.Class (liftEffect)
 import Effect.Console (log)
-import Foreign (renderForeignError)
+import Foreign (ForeignError(..), renderForeignError)
 import Node.Encoding (Encoding(..))
-import Node.FS.Aff (exists, readTextFile, readdir, stat)
+import Node.FS.Aff (readTextFile, readdir, stat)
 import Node.FS.Stats (isDirectory)
+import Node.FS.Sync (exists)
 import Node.Path (FilePath)
 import Pathy (Dir, Name(..), RelDir, dir', file, parseRelFile, posixParser, posixPrinter, sandboxAny, unsafePrintPath, (<.>), (</>))
+import PureScript.Backend.Optimizer.CoreFn as CoreFn
+import PureScript.Backend.Optimizer.CoreFn.Json (decodeModule)
 import PureSwift.AST (AccessMod(..), Decl(..), DeclMod(..), Ident(..))
 import PureSwift.CodeGen (moduleToSwift)
 import PureSwift.PrettyPrinter (prettyPrint)
+import Type.Prelude (Proxy(..))
 
 dryRun :: Trie -> String -> String -> Effect Unit
 dryRun (Trie trie) ffis codegens = do
@@ -56,99 +61,113 @@ type State =
 
 toPaths :: Array FilePath -> Aff State
 toPaths filenames = foldr acc (pure { moduleNamePaths: [], ffis: "", codegens: "" }) filtered
--- toPaths filenames = foldr acc (pure { moduleNamePaths: [], ffis: "", codegens: "" }) $ trace (show filtered) \_ -> filtered
+  -- toPaths filenames = foldr acc (pure { moduleNamePaths: [], ffis: "", codegens: "" }) $ trace (show filtered) \_ -> filtered
   where
-    filtered :: Array NonEmptyString
-    filtered = Array.filter predicate $ Array.catMaybes $ map NonEmptyString.fromString filenames
+  filtered :: Array NonEmptyString
+  filtered = Array.filter predicate $ Array.catMaybes $ map NonEmptyString.fromString filenames
 
-    predicate :: NonEmptyString -> Boolean
-    predicate filename =
-      maybe false (CodeUnits.singleton >>> (_ /= ".")) (CodeUnits.charAt 0 $ NonEmptyString.toString filename)
+  predicate :: NonEmptyString -> Boolean
+  predicate filename =
+    maybe false (CodeUnits.singleton >>> (_ /= ".")) (CodeUnits.charAt 0 $ NonEmptyString.toString filename)
 
-    acc
-      :: NonEmptyString
-      -> Aff State
-      -> Aff State
-    acc filename state = do
-      { moduleNamePaths, ffis, codegens } <- state
+  acc
+    :: NonEmptyString
+    -> Aff State
+    -> Aff State
+  acc filename state = do
+    { moduleNamePaths, ffis, codegens } <- state
+    let
+      moduleDir :: RelDir
+      moduleDir = dir' outputDir </> dir' (Name filename)
+
+      when
+        :: Boolean
+        -> Aff State
+        -> Aff State
+      when true m = m
+      when false _ = state
+
+      whenM
+        :: Aff Boolean
+        -> Aff State
+        -> Aff State
+      whenM mb m = do
+        b <- mb
+        when b m
+
+    stat <- stat $ unsafePrintPath posixPrinter $ sandboxAny moduleDir
+
+    when (isDirectory stat) do
       let
-        moduleDir :: RelDir
-        moduleDir = dir' outputDir </> dir' (Name filename)
+        filepath = unsafePrintPath posixPrinter $ sandboxAny $ moduleDir </> file (Proxy :: Proxy "corefn.json")
 
-        when
-          :: Boolean
-          -> Aff State
-          -> Aff State
-        when true m = m
-        when false _ = state
+        raiseEither :: forall m r. MonadThrow Error m => Either String r -> m r
+        raiseEither = either (error >>> throwError) pure
 
-        whenM
-          :: Aff Boolean
-          -> Aff State
-          -> Aff State
-        whenM mb m = do
-          b <- mb
-          when b m
+        parse :: String -> Aff _
+        parse coreFn = raiseEither $ Json.jsonParser coreFn
+      -- liftEither $ Json.jsonParser coreFn >>> either (error >>> throwError) pure
+      -- traceM "------"
+      -- traceM ("filepath" <> show filepath)
 
-      stat <- stat $ unsafePrintPath posixPrinter $ sandboxAny moduleDir
+      whenM (liftEffect $ exists filepath) do
+        -- moduleNamePaths' <- moduleNamePaths
+        coreFn <- readTextFile UTF8 filepath
+        contents <- parse coreFn
+        let
+          psModule = runExcept $ liftEither $ lmap (Json.printJsonDecodeError >>> ForeignError >>> NonEmptyList.singleton) (decodeModule contents)
 
-      when (isDirectory stat) do
-        let filepath = unsafePrintPath posixPrinter $ sandboxAny $ moduleDir </> file (SProxy :: SProxy "corefn.json")
-        -- traceM "------"
-        -- traceM ("filepath" <> show filepath)
+          -- Convert `ForeignError` to `String` to unify with Swift errors
+          psModule' = lmap (map renderForeignError) psModule
 
-        whenM (exists filepath) do
-          -- moduleNamePaths' <- moduleNamePaths
-          coreFn <- readTextFile UTF8 filepath
-          let
-            psModule = runExcept $ moduleFromJSON coreFn
+          -- TODO: move `NonEmptyList` inside of `moduleToSwift`, to track
+          -- multiple errors at once
+          moduleToSwift' = moduleToSwift >>> lmap NonEmptyList.singleton
 
-            -- Convert `ForeignError` to `String` to unify with Swift errors
-            psModule' = lmap (map renderForeignError) psModule
+          -- t = (\((CoreFn.Module d) :: CoreFn.Module _) -> d)
+          swiftModule = map identity psModule' >>= moduleToSwift'
 
-            -- TODO: move `NonEmptyList` inside of `moduleToSwift`, to track
-            -- multiple errors at once
-            moduleToSwift' = moduleToSwift >>> lmap NonEmptyList.singleton
+          modules :: Either (NonEmptyList.NonEmptyList String) _
+          modules = { psModule: _, swiftModule: _ } <$> psModule' <*> swiftModule
+        case modules of
+          Right { psModule: ps, swiftModule: swift } -> do
+            let
+              CoreFn.Module mod = ps
+              codegen = prettyPrint swift
 
-            swiftModule = map _.module psModule' >>= moduleToSwift'
-            modules = { psModule: _, swiftModule: _ } <$> psModule' <*> swiftModule
-          case modules of
-            Left e ->
-              -- trace ("Left: " <> show e) \_->
-              state
-            Right { psModule: ps, swiftModule: swift } -> do
-              let
-                { moduleForeign, moduleName, modulePath } = unwrap ps.module
-                codegen = prettyPrint swift
+              -- decls = moduleToSwift $ trace ("module_: " <> show module_) \_ -> module_
+              -- codegen = prettyPrint $ trace ("decls: " <> show decls) \_ -> decls
+              -- codegen = trace ("decls: " <> show decls) \_ -> ""
 
-                -- decls = moduleToSwift $ trace ("module_: " <> show module_) \_ -> module_
-                -- codegen = prettyPrint $ trace ("decls: " <> show decls) \_ -> decls
-                -- codegen = trace ("decls: " <> show decls) \_ -> ""
+              hasForeign = not Array.null mod.foreign
+              ffiPath =
+                if hasForeign then sandboxAny <<< (_ <.> "swift") <$> parseRelFile posixParser (mod.path)
+                else Nothing
+            -- foo = trace ("ffiPath: " <> show (map unsafePrintPath ffiPath)) \_ -> unit
+            ffi <- traverse (unsafePrintPath posixPrinter >>> readTextFile UTF8) ffiPath
+            -- let bar = trace ("ffi: " <> show ffi) \_ -> unit
 
-                hasForeign = not Array.null moduleForeign
-                ffiPath =
-                  if hasForeign
-                    then sandboxAny <<< (_ <.> "swift") <$> parseRelFile posixParser (unwrap modulePath)
-                    else Nothing
-                -- foo = trace ("ffiPath: " <> show (map unsafePrintPath ffiPath)) \_ -> unit
+            let
+              moduleNamePath = Trie.Path $ split (Pattern ".") $ unwrap mod.name
+              foreignNamePaths = guard hasForeign [ moduleNamePath <> Trie.Path [ "_Foreign" ] ]
+              namePaths = [ moduleNamePath ] <> foreignNamePaths
 
-              ffi <- traverse (unsafePrintPath posixPrinter >>> readTextFile UTF8) ffiPath
-              -- let bar = trace ("ffi: " <> show ffi) \_ -> unit
-
-              let
-                moduleNamePath = Trie.Path $ map unwrap $ unwrap moduleName
-                foreignNamePaths = guard hasForeign [moduleNamePath <> Trie.Path ["_Foreign"]]
-                namePaths = [moduleNamePath] <> foreignNamePaths
-
-              pure $
-                { moduleNamePaths: namePaths <> moduleNamePaths
-                , ffis: maybe "" (_ <> "\n") ffi <> ffis
-                , codegens: codegen <> "\n\n" <> codegens
-                -- , codegens: (trace ("codegen: " <> codegen) \_ -> codegen) <> "\n" <> codegens
-                }
+            pure $
+              { moduleNamePaths: namePaths <> moduleNamePaths
+              , ffis: maybe "" (_ <> "\n") ffi <> ffis
+              , codegens: codegen <> "\n\n" <> codegens
+              -- , codegens: (trace ("codegen: " <> codegen) \_ -> codegen) <> "\n" <> codegens
+              }
+          Left _e ->
+            -- do
+            --   liftEffect $ log $ "failed parsing" <> show e
+            let
+              (s :: Aff State) = state
+            in
+              s
 
 outputDir :: Name Dir
-outputDir = Name $ nes (SProxy :: SProxy "output")
+outputDir = Name $ nes (Proxy :: Proxy "output")
 
 -- `spago build -- --codegen corefn`
 main :: Effect (Fiber Unit)

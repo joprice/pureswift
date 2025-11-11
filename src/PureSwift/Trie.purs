@@ -31,15 +31,12 @@ derive newtype instance monoidPath :: Monoid Path
 instance showPath :: Show Path where
   show (Path ss) = "(Path" <> show ss <> ")"
 
-
 type Trie' = Cofree (Map String) Path
-
 
 newtype Trie = Trie (Cofree (Map String) Path)
 
 derive instance newtypeTrie :: Newtype Trie _
 derive newtype instance eqTrie :: Eq Trie
-
 
 showTuple :: Tuple String Trie' -> String
 showTuple (Tuple x y) = "(Tuple " <> show x <> " (" <> showTrie' y <> "))"
@@ -51,7 +48,7 @@ showMap :: Map String Trie' -> String
 showMap m = "(fromFoldable " <> showArray (toAscArray m) <> ")"
   where
   toAscArray :: forall k v. Map k v -> Array (Tuple k v)
-  toAscArray = M.toAscUnfoldable
+  toAscArray = M.toUnfoldable
 
 showTrie' :: Trie' -> String
 showTrie' tr =

@@ -12,7 +12,7 @@ import Data.Maybe (Maybe(Just, Nothing), maybe, maybe')
 import Data.String.CodeUnits as CodeUnits
 import Data.Tuple (Tuple(..))
 import Prettier.Printer (DOC, line, nest, nil, pretty, spread, stack, text)
-import PureSwift.AST (AccessMod(..), Attribute(..), Decl(..), DeclMod(..), Exp(..), FunctionTypeArg(..), Ident(..), Lit(..), ProtocolMemberDecl(..), Statement(..), Type(..))
+import PureSwift.AST (AccessMod(..), Attribute(..), Decl(..), DeclMod(..), Exp(..), FunctionTypeArg(..), Ident(..), Lit(..), ProtocolMemberDecl(..), Statement(..), AstType(..))
 
 -- | Alternative pretty-printing functions so that we never `flatten` line
 -- | breaks into spaces. This should be equivalent to providing a width of 0 to
@@ -26,7 +26,6 @@ bracket' i l x r = group $ text l <> nest i (line <> x) <> line <> text r
 
 bracket :: String -> DOC -> String -> DOC
 bracket = bracket' 2
-
 
 -- | The width provided to `pretty` should be irrelevant since we never flatten
 -- | line breaks. Ordinarily, a width of `top` would place everything on a
@@ -63,8 +62,12 @@ ppContainerDecl
 ppContainerDecl name ms i is ds =
   group
     $ pad ppDeclMods ms
-    <> text name <> text " " <> ppIdent i <> ppInheritance is <> text " "
-    <> ppBrace ds
+        <> text name
+        <> text " "
+        <> ppIdent i
+        <> ppInheritance is
+        <> text " "
+        <> ppBrace ds
   where
   ppInheritance Nil = text ""
   ppInheritance is'@(Cons _ _) = text ": " <> intercalate (text ", ") (ppIdent <$> is')
@@ -133,7 +136,7 @@ ppLit (DictLit m) =
   ppDictItem :: Tuple Exp Exp -> DOC
   ppDictItem (Tuple k v) = ppExp k <> text ": " <> ppExp v
 
-ppClosure :: List FunctionTypeArg -> Type -> List Statement -> DOC
+ppClosure :: List FunctionTypeArg -> AstType -> List Statement -> DOC
 ppClosure _ _ Nil = text "{}"
 ppClosure as r ss =
   text "{ " <> ppFunctionType as r <> text " in"
@@ -148,7 +151,7 @@ ppStatement (Return e) = maybe nil (\e' -> text "return " <> ppExp e') e
 ppStatement (Declaration d) = ppDecl d
 ppStatement (Expression e) = ppExp e
 
-ppType :: Type -> DOC
+ppType :: AstType -> DOC
 ppType (FunctionType as r) = ppFunctionType as r
 ppType AnyType = text "Any"
 ppType VoidType = text "Void"
@@ -158,7 +161,7 @@ ppType CharType = text "Character"
 ppType StringType = text "String"
 ppType BoolType = text "Bool"
 
-ppFunctionType :: List FunctionTypeArg -> Type -> DOC
+ppFunctionType :: List FunctionTypeArg -> AstType -> DOC
 ppFunctionType args r = ppFunctionTypeArgs args <> text " -> " <> ppType r
   where
   ppFunctionTypeArgs :: List FunctionTypeArg -> DOC
